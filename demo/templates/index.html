@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CreditScope</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FFB7CE;
+            color: #1F2937;
+        }
+
+        /* Custom Animations */
+        @keyframes fade-in {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fade-in 0.5s ease-out forwards;
+        }
+
+        .loader {
+            border: 4px solid #E5E7EB;
+            border-top: 4px solid #3B82F6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Glassmorphism utils */
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Status Badge Colors */
+        .badge-low {
+            background-color: #DCFCE7;
+            color: #166534;
+        }
+
+        .badge-medium {
+            background-color: #FEF9C3;
+            color: #854D0E;
+        }
+
+        .badge-high {
+            background-color: #FFEDD5;
+            color: #9A3412;
+        }
+
+        .badge-very-high {
+            background-color: #FEE2E2;
+            color: #991B1B;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col items-center py-10 px-4">
+
+    <!-- Header -->
+    <header class="text-center mb-10 animate-fade-in">
+        <h1 class="text-4xl font-bold text-gray-900 mb-2">Credit<span class="text-blue-600">Scope</span></h1>
+        <p class="text-gray-500 text-lg">Upload applicant data to get credit scores and risk assessments.</p>
+    </header>
+
+    <!-- Upload Section -->
+    <main class="w-full max-w-5xl">
+
+        <!-- Drag & Drop Area -->
+        <div id="uploadArea"
+            class="glass rounded-2xl shadow-lg p-10 text-center transition-all duration-300 hover:shadow-xl border-2 border-dashed border-gray-300 hover:border-blue-400 animate-fade-in">
+            <div id="dropZone" class="cursor-pointer space-y-4">
+                <div class="mx-auto w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold text-gray-800">Upload Applicant CSV</h3>
+                    <p class="text-sm text-gray-500 mt-1">Drag and drop your file here, or click to browse</p>
+                </div>
+                <input type="file" id="fileInput" class="hidden" accept=".csv">
+                <button
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition-colors shadow-md"
+                    onclick="document.getElementById('fileInput').click()">
+                    Browse Files
+                </button>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div id="loading" class="hidden mt-8 flex flex-col items-center">
+                <div class="loader mb-3"></div>
+                <p class="text-gray-600 font-medium">Processing models...</p>
+                <p class="text-gray-400 text-sm">Running Ensemble (LGBM + CatBoost + LR)</p>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error"
+                class="hidden mt-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                <p id="errorMsg"></p>
+                <button onclick="reset()" class="text-red-800 underline mt-1 text-xs font-semibold">Try Again</button>
+            </div>
+        </div>
+
+        <!-- Results Dashboard -->
+        <div id="results" class="hidden animate-fade-in mt-8 space-y-8">
+
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Card 1 -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-blue-500">
+                    <div class="text-gray-400 text-sm font-medium uppercase tracking-wider mb-1">Total Applications
+                    </div>
+                    <div class="text-3xl font-bold text-gray-900" id="totalApps">—</div>
+                </div>
+                <!-- Card 2 -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-purple-500">
+                    <div class="text-gray-400 text-sm font-medium uppercase tracking-wider mb-1">Avg Credit Score</div>
+                    <div class="text-3xl font-bold text-purple-600" id="avgScore">—</div>
+                </div>
+                <!-- Card 3 -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-red-500">
+                    <div class="text-gray-400 text-sm font-medium uppercase tracking-wider mb-1">High Risk Count</div>
+                    <div class="text-3xl font-bold text-red-600" id="highRisk">—</div>
+                </div>
+                <!-- Card 4 -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-orange-500">
+                    <div class="text-gray-400 text-sm font-medium uppercase tracking-wider mb-1">Anomalies Detected
+                    </div>
+                    <div class="text-3xl font-bold text-orange-600" id="anomalies">—</div>
+                </div>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm">
+                <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                    Top 50 Highest Risk Applicants
+                </h2>
+                <button onclick="window.location.href='/download'"
+                    class="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-lg shadow font-medium transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    Download Full Predictions
+                </button>
+            </div>
+
+            <!-- Table -->
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">ID
+                                </th>
+                                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    Credit Score</th>
+                                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    Default Prob.</th>
+                                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Risk
+                                    Category</th>
+                                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Top
+                                    Risk Factors</th>
+                                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    Anomaly</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-gray-100 text-sm text-gray-700">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="text-center pt-8">
+                <button onclick="reset()"
+                    class="text-gray-500 hover:text-blue-600 font-medium text-sm flex items-center justify-center gap-1 mx-auto transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Run New Analysis
+                </button>
+            </div>
+
+        </div>
+
+    </main>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+
+        // Drag & Drop Visuals
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            document.getElementById('uploadArea').classList.add('border-blue-500', 'bg-blue-50');
+        });
+
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            document.getElementById('uploadArea').classList.remove('border-blue-500', 'bg-blue-50');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            document.getElementById('uploadArea').classList.remove('border-blue-500', 'bg-blue-50');
+            if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]);
+        });
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files[0]) upload(fileInput.files[0]);
+        });
+
+        function upload(file) {
+            if (!file.name.endsWith('.csv')) {
+                showError("Please upload a standard CSV file.");
+                return;
+            }
+
+            // Show loading
+            document.getElementById('dropZone').classList.add('hidden');
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('error').classList.add('hidden');
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            fetch('/predict', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) throw new Error(data.error);
+                    showResults(data);
+                })
+                .catch(err => {
+                    showError(err.message || "An unexpected error occurred.");
+                });
+        }
+
+        function showResults(data) {
+            // Hide loading, show results
+            document.getElementById('uploadArea').classList.add('hidden');
+            document.getElementById('results').classList.remove('hidden');
+
+            // Populate Cards
+            document.getElementById('totalApps').innerText = data.summary.total_applications.toLocaleString();
+            document.getElementById('avgScore').innerText = data.summary.avg_credit_score;
+            document.getElementById('highRisk').innerText = data.summary.high_risk_count.toLocaleString();
+
+            // Handle Anomaly count (support old and new naming just in case)
+            const anomCount = data.summary.anomaly_count !== undefined ? data.summary.anomaly_count : 0;
+            document.getElementById('anomalies').innerText = anomCount.toLocaleString();
+
+            // Populate Table
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            data.preview.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.classList.add('hover:bg-gray-50', 'transition-colors');
+
+                // Risk Badge logic
+                let badgeClass = 'badge-medium';
+                const risk = row.Risk_Category;
+                if (risk === 'Low Risk') badgeClass = 'badge-low';
+                else if (risk === 'High Risk') badgeClass = 'badge-high';
+                else if (risk === 'Very High Risk') badgeClass = 'badge-very-high';
+
+                // Anomaly Badge with Reason Tooltip
+                let anomHTML = `<span class="text-gray-400">-</span>`;
+                if (row.Anomaly_Score > 0) {
+                    const reason = row.Anomaly_Reason || "Complex Pattern";
+                    anomHTML = `
+                        <div class="group relative inline-block">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 cursor-help">
+                                Anomaly
+                            </span>
+                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block w-48 bg-gray-900 text-white text-xs rounded py-1 px-2 z-10 text-center shadow-lg">
+                                ${reason}
+                                <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                        </div>`;
+                }
+
+                // Credit Score Color
+                let scoreColor = 'text-green-600';
+                if (row.Credit_Score < 400) scoreColor = 'text-red-600';
+                else if (row.Credit_Score < 500) scoreColor = 'text-yellow-600';
+
+                // Default Risk Factors text
+                const riskFactors = row.Risk_Factors || "—";
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-gray-900">${row.SK_ID_CURR}</td>
+                    <td class="px-6 py-4 font-bold ${scoreColor}">${row.Credit_Score}</td>
+                    <td class="px-6 py-4 text-gray-500">${(row.Probability_of_Default * 100).toFixed(2)}%</td>
+                    <td class="px-6 py-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass}">${risk}</span></td>
+                    <td class="px-6 py-4 text-xs text-gray-600 max-w-xs truncate" title="${riskFactors}">${riskFactors}</td>
+                    <td class="px-6 py-4">${anomHTML}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function showError(msg) {
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('dropZone').classList.add('hidden');
+            document.getElementById('error').classList.remove('hidden');
+            document.getElementById('errorMsg').innerText = msg;
+        }
+
+        function reset() {
+            document.getElementById('results').classList.add('hidden');
+            document.getElementById('error').classList.add('hidden');
+            document.getElementById('uploadArea').classList.remove('hidden');
+            document.getElementById('dropZone').classList.remove('hidden');
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('fileInput').value = '';
+        }
+    </script>
+</body>
+
+</html>
